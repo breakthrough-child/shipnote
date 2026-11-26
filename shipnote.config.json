@@ -1,0 +1,1 @@
+{ "startCommand": "pnpm --filter @shipnote/web dev", "port": 3000, "routes": ["/", "/demo"] }

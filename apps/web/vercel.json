@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "installCommand": "cd ../.. && pnpm install --frozen-lockfile --filter @shipnote/web...",
+  "buildCommand": "pnpm --filter @shipnote/shared build && next build",
+  "crons": [
+    {
+      "path": "/api/cron/publish-scheduled",
+      "schedule": "0 7 * * *"
+    }
+  ]
+}

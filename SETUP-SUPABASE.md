@@ -1,0 +1,13 @@
+# Supabase setup
+1. Create a project at supabase.com. Copy the project URL, anon key and service role key into `apps/web/.env.local`.
+2. Apply the migrations **in order** (`supabase db push`, or paste each file into the SQL editor):
+   - `0001_init.sql`: tables, RLS policies, private storage buckets.
+   - `0002_grants.sql`: newer Supabase projects do not auto-grant table privileges, and without this every query fails with `permission denied`. RLS still limits rows to their owner.
+   - `0003_byok_secrets.sql`: the `user_secrets` table that holds each user's encrypted Anthropic key.
+   - `0004_post_variants.sql`: one row per LinkedIn variant (each with its own text, media, status and schedule), the per-version portfolio publish marker, and the function the scheduled-publishing job uses to take due posts safely. Browsers can only **read** `linkedin_posts`; every write goes through the server. Safe to run twice.
+   - `0005_fix_published_marks.sql`: corrects which variant is marked as published on projects posted before versions existed (the first 0004 guessed from the old `selected` field and could pick the wrong one), and adds the column that lets you answer "none of these". Safe to run twice, and safe if the data was already corrected.
+   No table or bucket ever contained the old product name, so the rename needed no data migration.
+3. Security model: RLS is enabled on every table. `linkedin_connections` and `user_secrets` have **no policies and no grants for browser roles**, so only the server (service role) can read them, and the values in them are AES-256-GCM ciphertext (`SHIPNOTE_ENCRYPTION_KEY`). Storage buckets are private; objects live under `<user_id>/...` and policies only allow that user's folder. Verify any time with `pnpm --filter @shipnote/web test` (static audit) and `SHIPNOTE_RLS_LIVE=1` (live two-user test).
+4. Authentication, Providers: Email (magic link) works out of the box. GitHub is optional: create a GitHub OAuth app with callback `https://<ref>.supabase.co/auth/v1/callback`, then enable the provider.
+5. Authentication, URL Configuration: Site URL = your production origin; Redirect URLs: `https://<origin>/auth/callback` and `http://localhost:3000/auth/callback`.
+6. **Custom SMTP before real users** (Authentication, SMTP Settings): the built-in mailer is rate-limited to a handful of emails per hour and is not for production. Use a provider such as Resend (verify your domain, create an SMTP credential, paste host `smtp.resend.com`, port 465, user `resend`, the API key as password, and a sender like `Shipnote <login@your-domain>`). Customise the magic-link email template under Authentication, Email Templates.

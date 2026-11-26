@@ -1,0 +1,137 @@
+@import "tailwindcss";
+
+/*
+  Tyrian & Gilt design tokens. Every text/background pair used in the UI is checked for WCAG AA
+  by lib/theme.test.ts (it parses this file), so edit values here, not in components.
+  Gold is a fill/hairline colour (dark text on it passes AA); gold-coloured TEXT uses --gold-ink.
+*/
+:root {
+  color-scheme: light;
+  --bg: #F6F1E7;
+  --surface: #FFFDF8;
+  --surface-2: #F0E8D8;
+  --primary: #5B1A48;
+  --seal-wax: #5B1A48;
+  --on-primary: #FFFDF8;
+  --gold: #A87A2E;
+  --on-gold: #1C1320;
+  --gold-ink: #80591B;
+  --text: #1C1320;
+  --muted: #5E5160;
+  --success: #1F5E4C;
+  --danger: #8F2430;
+  --line: rgb(168 122 46 / 0.38);
+  --line-strong: rgb(168 122 46 / 0.7);
+  --shadow: 0 1px 0 rgb(255 255 255 / 0.6) inset, 0 12px 32px -18px rgb(28 19 32 / 0.35);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #120B14;
+  --surface: #1D1420;
+  --surface-2: #261A29;
+  --primary: #C98BBE;
+  --seal-wax: #7A2A63;
+  --on-primary: #120B14;
+  --gold: #D4A955;
+  --on-gold: #120B14;
+  --gold-ink: #D4A955;
+  --text: #F1EADF;
+  --muted: #B3A5B4;
+  --success: #5FB89A;
+  --danger: #EE9AA3;
+  --line: rgb(212 169 85 / 0.28);
+  --line-strong: rgb(212 169 85 / 0.6);
+  --shadow: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 16px 40px -20px rgb(0 0 0 / 0.8);
+}
+
+/* No-JS / first-paint fallback: follow the system until the theme script has run. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --bg: #120B14; --surface: #1D1420; --surface-2: #261A29; --primary: #C98BBE; --seal-wax: #7A2A63; --on-primary: #120B14;
+    --gold: #D4A955; --on-gold: #120B14; --gold-ink: #D4A955; --text: #F1EADF; --muted: #B3A5B4;
+    --success: #5FB89A; --danger: #EE9AA3; --line: rgb(212 169 85 / 0.28); --line-strong: rgb(212 169 85 / 0.6);
+    --shadow: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 16px 40px -20px rgb(0 0 0 / 0.8);
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface2: var(--surface-2);
+  --color-primary: var(--primary);
+  --color-onprimary: var(--on-primary);
+  --color-gold: var(--gold);
+  --color-ongold: var(--on-gold);
+  --color-goldink: var(--gold-ink);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-success: var(--success);
+  --color-danger: var(--danger);
+  --color-line: var(--line);
+  --font-display: var(--font-fraunces), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-inter-tight), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jbmono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+html { background: var(--bg); }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+h1, h2, h3, .font-display { font-family: var(--font-display); font-weight: 560; letter-spacing: -0.01em; line-height: 1.12; }
+code, pre, kbd { font-family: var(--font-mono); }
+::selection { background: var(--gold); color: var(--on-gold); }
+
+a { color: var(--primary); text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
+
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 4px; }
+
+input, textarea, select {
+  width: 100%;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.6rem 0.8rem;
+  font: inherit;
+  font-size: 0.95rem;
+}
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 0.85; }
+input:focus, textarea:focus, select:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent); }
+input[type="checkbox"] { width: auto; accent-color: var(--primary); }
+input[type="file"] { padding: 0.45rem; }
+button, [role="button"] { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+}
+
+/* Scroll reveal: progressive enhancement only. Without support (or with reduced motion) blocks are just visible. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: reveal-rise linear both;
+      animation-timeline: view();
+      animation-range: entry calc(var(--i, 0) * 4%) entry calc(32% + var(--i, 0) * 4%);
+    }
+    @keyframes reveal-rise {
+      from { opacity: 0; transform: translateY(18px); }
+      to { opacity: 1; transform: none; }
+    }
+  }
+}
+
+/* fine gold hairline */
+.hairline { border-color: var(--line); }
+.rule { height: 1px; background: linear-gradient(90deg, transparent, var(--line-strong), transparent); border: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
+}

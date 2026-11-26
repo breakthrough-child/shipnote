@@ -1,0 +1,55 @@
+{
+  "name": "shipnote-cli",
+  "version": "0.1.1",
+  "type": "module",
+  "bin": {
+    "shipnote": "dist/cli.js",
+    "shipnote-cli": "dist/cli.js"
+  },
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && esbuild src/cli.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/cli.js --external:playwright --external:sharp --external:@anthropic-ai/sdk --external:@supabase/supabase-js --external:commander --external:zod",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src test",
+    "test": "vitest run",
+    "dev": "tsx src/cli.ts",
+    "prepublishOnly": "pnpm build"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.119.0",
+    "commander": "^15.1.0",
+    "playwright": "^1.65.0",
+    "sharp": "^0.35.5",
+    "zod": "^4.6.7",
+    "@anthropic-ai/sdk": "latest"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.0",
+    "tsx": "^4.23.15",
+    "eslint": "^10.14.0",
+    "@eslint/js": "^10.0.1",
+    "typescript-eslint": "^8.72.1",
+    "@types/node": "^22.0.0",
+    "@shipnote/shared": "workspace:*",
+    "esbuild": "^0.28.2"
+  },
+  "description": "Turn a finished project into a briefing, screenshots, demo video, LinkedIn post, portfolio entry and CV entry. Bring your own Anthropic key.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "portfolio",
+    "linkedin",
+    "cv",
+    "career",
+    "claude",
+    "cli"
+  ],
+  "files": [
+    "dist/cli.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "homepage": "https://shipnote-flax.vercel.app"
+}
