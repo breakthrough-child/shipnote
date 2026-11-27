@@ -1,46 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { CVEntrySchema, MasterCVSchema, PortfolioEntrySchema, deriveShortPortfolio, normalizePortfolio, portfolioSlugFor, portfolioToMdx, type CVEntry, type PortfolioEntry } from "@shipnote/shared";
+import { CVEntrySchema, MasterCVSchema, PortfolioEntrySchema, normalizePortfolio, portfolioSlugFor, type CVEntry } from "@shipnote/shared";
 import { mergeCV } from "./cv";
 
-const long: PortfolioEntry = {
-  title: "Habit Tracker", slug: "habit-tracker",
-  summary: "A two-page Next.js app showing daily habits with streaks. It also draws a weekly completion bar chart from plain divs. The data lives in one module so it can be swapped for a database later, and every page is a server component with no client state at all.",
-  problem: "I wanted a small fixture app.", solution: "Server components and static data.", stack: ["Next.js"],
-  highlights: ["No chart library", "Derived counts", "Minimal deps", "Fixed port"], links: { live: null, repo: null }, images: ["media/a.png", "media/b.png"],
+// the previous portfolio shape ({short, long} of title/summary/problem/solution entries) still loads, converted to the new format
+const previous = {
+  title: "Habit Tracker", slug: "habit-tracker", summary: "A two-page Next.js app showing daily habits with streaks.", problem: "I wanted a small fixture app.", solution: "Server components and static data.",
+  stack: ["Next.js"], highlights: ["No chart library"], links: { live: null, repo: null }, images: ["media/a.png", "media/b.png"],
 };
 
 describe("portfolio versions", () => {
-  it("an older single entry becomes the long version and gets a derived short one", () => {
-    const d = normalizePortfolio(long);
-    expect(d.long).toEqual(long);
-    expect(d.short.summary.length).toBeLessThanOrEqual(240);
-    expect(d.short.summary.endsWith(".")).toBe(true);
-    expect(d.short.problem).toBe("");
-    expect(d.short.solution).toBe("");
-    expect(d.short.highlights).toHaveLength(3);
-    expect(d.short.images).toEqual(["media/a.png"]);
+  it("an older draft is converted to the new entry format, as a draft", () => {
+    const d = normalizePortfolio({ short: { ...previous, summary: "Tiny.", problem: "", solution: "", highlights: [] }, long: previous });
+    expect(PortfolioEntrySchema.safeParse(d.long).success).toBe(true);
+    expect(d.long).toMatchObject({ slug: "habit-tracker", technologies: ["Next.js"], projectImage: "media/a.png", status: "active", published: false, featured: false, sortOrder: 0 });
+    expect(d.long.fullDescription).toContain("PROBLEM\nI wanted a small fixture app.");
     expect(d.short.slug).toBe("habit-tracker");
   });
-  it("keeps the current {short, long} shape as is", () => {
-    const short = { ...long, summary: "Tiny.", problem: "", solution: "" };
-    expect(normalizePortfolio({ short, long })).toEqual({ short, long });
-  });
   it("rejects garbage", () => expect(() => normalizePortfolio({ nope: 1 })).toThrow());
-  it("derives a short summary even when the first sentence is long", () => {
-    const s = deriveShortPortfolio({ ...long, summary: "x".repeat(400) });
-    expect(s.summary).toHaveLength(240);
-  });
-  it("MDX leaves out empty sections, so a short entry has no blank Problem or Solution", () => {
-    const mdx = portfolioToMdx(normalizePortfolio(long).short);
-    expect(mdx).not.toContain("## Problem");
-    expect(mdx).not.toContain("## Solution");
-    expect(mdx).toContain("## Highlights");
-    expect(portfolioToMdx(long)).toContain("## Problem\nI wanted a small fixture app.");
-  });
   it("gives the short version its own slug so both can be stored side by side", () => {
-    expect(portfolioSlugFor(long, "long")).toBe("habit-tracker");
-    expect(portfolioSlugFor(long, "short")).toBe("habit-tracker-short");
-    expect(PortfolioEntrySchema.parse(long).slug).toBe("habit-tracker");
+    expect(portfolioSlugFor({ slug: "habit-tracker" }, "long")).toBe("habit-tracker");
+    expect(portfolioSlugFor({ slug: "habit-tracker" }, "short")).toBe("habit-tracker-short");
   });
 });
 

@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { CVEntrySchema, LINKEDIN_STYLES, estimateRegenUsd, formatUsd, normalizePortfolio, type Briefing, type Capture, type CVEntry, type LinkedInDraft, type LinkedInPost, type PortfolioDraft, type PortfolioEntry } from "@shipnote/shared";
+import { CVEntrySchema, LINKEDIN_STYLES, estimateRegenUsd, formatUsd, normalizePortfolio, type Briefing, type Capture, type CVEntry, type LinkedInDraft, type LinkedInPost } from "@shipnote/shared";
 import ErrorNote from "@/components/ErrorNote";
 import PortfolioTab from "@/components/PortfolioTab";
 import CvTab from "@/components/CvTab";
@@ -17,7 +17,7 @@ import { btnPrimary, btnQuiet, btnSecondary, card, eyebrow, hint, label } from "
 
 export interface ProjectRow {
   id: string; name: string; status: "draft" | "approved" | "published"; briefing: Briefing; briefing_md: string; capture: Capture;
-  linkedin: LinkedInDraft; portfolio: PortfolioEntry | PortfolioDraft; cv_entry: Omit<CVEntry, "alternatives"> & { alternatives?: CVEntry["alternatives"] };
+  linkedin: LinkedInDraft; portfolio: unknown; cv_entry: Omit<CVEntry, "alternatives"> & { alternatives?: CVEntry["alternatives"] };
   linkedin_post_url: string | null; portfolio_published?: Record<string, string> | null;
 }
 const TABS = ["Briefing", "Media", "LinkedIn", "Post plan", "Portfolio", "CV"] as const;
@@ -201,7 +201,8 @@ export default function ProjectView({ project, urls, model, reportChars, readOnl
             : <PostPlan posts={ordered} clock={clock} onOpen={openPost} readOnly={ro} />)}
 
           {tab === "Portfolio" && (
-            <PortfolioTab projectId={p.id} draft={portfolio} onChange={setPortfolio} published={published} onPublished={setPublished} mode={portfolioMode} readOnly={ro} model={model} reportChars={reportChars} clock={clock} />
+            <PortfolioTab projectId={p.id} draft={portfolio} onChange={setPortfolio} published={published} onPublished={setPublished} mode={portfolioMode} readOnly={ro} model={model} reportChars={reportChars} clock={clock}
+              images={p.capture.screenshots.map((s) => ({ file: s.file, caption: s.caption, url: urls[s.file] }))} />
           )}
 
           {tab === "CV" && <CvTab projectId={p.id} entry={cv} onChange={setCv} readOnly={ro} model={model} reportChars={reportChars} hasMasterCv={cvState.hasMasterCv} initiallyInCv={cvState.inCv} />}

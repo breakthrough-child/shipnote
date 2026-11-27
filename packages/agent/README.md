@@ -29,18 +29,32 @@ If a deployed URL is found in your README, `package.json` or `vercel.json` (plac
 | `shipnote run [path]` | Analyse, run, capture and generate. |
 | `shipnote key [--clear]` | Set, replace or remove your Anthropic key. |
 
-`run` flags: `--repo <github-url>`, `--url <live-url>`, `--no-run`, `--no-upload`, `-y/--yes`, `--dry-run`, `--fresh`, `--max-cost`, `--token-budget`, `--max-output-tokens`, `--install-timeout <minutes>` (default 5), `--out`, `--voice`.
+`run` flags: `--repo <github-url>`, `--url <live-url>`, `--no-run`, `--no-upload`, `-y/--yes`, `--dry-run`, `--fresh`, `--max-cost`, `--token-budget`, `--max-output-tokens` (default 10000), `--install-timeout <minutes>` (default 5), `--out`, `--voice`.
 
 Output goes to `./shipnote-output/<project>/` and, when linked, is uploaded as a draft.
 
 ## Several versions of everything, from one call
 The one model call writes more than one version of each part, so you can publish more than one:
 - **LinkedIn:** three separate posts (`linkedin-story.txt`, `linkedin-technical.txt`, `linkedin-short.txt`). In the dashboard each has its own editor, media, status and actions (publish now, schedule, copy). Publishing one never locks or removes the others.
-- **Portfolio:** a short entry (`portfolio-short.mdx`, for a card or index) and a long one (`portfolio-long.mdx`; `portfolio.mdx` is the long one). Publish or export either, or both.
+- **Portfolio:** an entry in the format of a real case-study paste sheet (see below): `portfolio-long.md` (the full entry; `portfolio.md` is the same) and `portfolio-short.md` (the short description plus a 3 to 4 line summary), and `portfolio.json` with every field. Save either to your portfolio as a draft, or both.
 - **CV:** three alternative bullet sets (balanced, technical, concise) in `cv-entry.json`. Pick one, or combine bullets from several, before adding the project to your master CV.
 - **Briefing:** one.
 
 Nothing extra is requested: it is the same single call (`--dry-run` shows the same estimate), and rewriting later regenerates only the one variant you ask for. The start of every run prints which dashboard you are linked to and warns if it is a leftover `localhost`.
+
+## The portfolio entry
+`portfolio-long.md` is a paste sheet: every field of a portfolio form in order (title, slug, short description, full description, project image, technologies, category, status, start and end date, live, repository, App Store and Google Play URLs, featured, published, sort order, SEO title, SEO description), then the gallery with alt text and a video link. It is **always a draft**: `featured` and `published` are false and `sortOrder` is 0. See `docs/examples/portfolio-relay.md` for the reference format.
+
+The **full description** is plain text (no Markdown), with a context line and then these uppercase sections, in this order: `PROBLEM`, `SYSTEM`, `EVIDENCE`, `RESULT`, `WHAT I LEARNED`, `LIMITS`, `LINKS`.
+
+**What it will not do** (checked in code, not only asked in the prompt; a reply that breaks a rule is rejected and repaired once, and never saved if it still breaks it):
+- **No invented evidence.** EVIDENCE may use only numbers found in the project or in the facts below. If there are none it says what was verified instead.
+- **No false "deployed".** `status` is `launched` and `liveUrl` is set **only** if a public live URL was fetched and answered (localhost, private addresses and unreachable sites never count). Otherwise the status is `active`, and the entry says plainly that it is not deployed. It never claims production use or users it cannot show.
+- **LIMITS is always there**: what is not deployed, untested or only counted.
+- **Links are real or placeholders.** An unknown link becomes an explicit placeholder such as `<ISSUE_LINK>`; the video is `<VIDEO_LINK>` until you have one.
+- The banned-hype, emoji and hashtag checks still apply; the SEO title is at most 60 characters and the SEO description at most 160.
+
+**Facts it gathers itself** (from the project, never from the model): first and last commit dates (the start and end dates), release tags, how many test files and test cases are *defined* (counted, not run), which CI is configured (results not checked), the line coverage in a `coverage/coverage-summary.json` if one exists, store and video links named in the README, and the result of fetching the live URL. They are stored with the project (`report.json`, `facts`).
 
 ## What it understands
 - **Monorepos:** pnpm / npm / yarn / bun workspaces and Turborepo. It picks the main app (a framework app, preferably under `apps/`), reads the stack from every workspace package, discovers that app's routes, and starts it with the right filter command (e.g. `pnpm --filter @scope/web run dev`).

@@ -27,7 +27,7 @@ function printDashboardStatus(): void {
   if (isLocalhost(creds.dashboardUrl)) log.warn(`This is a local address. To use the hosted dashboard run: shipnote login --dashboard ${DEFAULT_DASHBOARD_URL}`);
 }
 
-const program = new Command().name("shipnote").description("Turn a finished project into a career package").version("0.1.1");
+const program = new Command().name("shipnote").description("Turn a finished project into a career package").version("0.2.0");
 
 program
   .command("run [path]")
@@ -44,7 +44,7 @@ program
   .option("--no-cache", "same as --fresh")
   .option("--max-cost <usd>", "abort if the estimated model cost would exceed this", "1")
   .option("--token-budget <tokens>", "max project-analysis tokens sent to the model", "60000")
-  .option("--max-output-tokens <tokens>", "max output tokens for the generation call", "8000")
+  .option("--max-output-tokens <tokens>", "max output tokens for the generation call", "10000")
   .option("--install-timeout <minutes>", "give up on dependency installs after this long", "5")
   .action(async (p: string | undefined, opts: { repo?: string; url?: string; run: boolean; out: string; voice?: string; upload: boolean; yes?: boolean; dryRun?: boolean; fresh?: boolean; cache: boolean; maxCost: string; tokenBudget: string; maxOutputTokens: string; installTimeout: string }) => {
     if (!p && !opts.repo) { log.error("Provide a project <path> or --repo <github-url>"); process.exit(2); }

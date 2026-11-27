@@ -1,6 +1,8 @@
 import { z } from "zod";
+import { PortfolioDraftSchema, PortfolioFactsSchema } from "./portfolio.js";
 
 export * from "./pricing.js";
+export * from "./portfolio.js";
 
 export const slugify = (s: string): string =>
   s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "project";
@@ -33,6 +35,8 @@ export const ProjectReportSchema = z.object({
   keyFiles: z.array(z.string()),
   schemaHints: z.array(z.string()),
   generatedAt: z.string(),
+  /** What Shipnote verified itself (dates, tags, tests, a reachable live URL...). Portfolio EVIDENCE may use only these and the project's own text. */
+  facts: PortfolioFactsSchema.optional(),
   usage: z.object({
     model: z.string(),
     inputTokens: z.number(),
@@ -117,61 +121,6 @@ export interface LinkedInPost {
 /** Statuses from which a post can be published or (re)scheduled by the user. */
 export const POST_EDITABLE: readonly LinkedInPostStatus[] = ["draft", "failed", "needs_reconnect"];
 export const POST_SENDABLE: readonly LinkedInPostStatus[] = ["draft", "scheduled", "failed", "needs_reconnect"];
-
-// ---------- Portfolio ----------
-export const PortfolioEntrySchema = z.object({
-  title: z.string(),
-  slug: z.string(),
-  summary: z.string(),
-  problem: z.string(),
-  solution: z.string(),
-  stack: z.array(z.string()),
-  highlights: z.array(z.string()),
-  links: z.object({ live: z.string().nullable(), repo: z.string().nullable() }),
-  images: z.array(z.string()),
-});
-export type PortfolioEntry = z.infer<typeof PortfolioEntrySchema>;
-
-export function portfolioToMdx(e: PortfolioEntry): string {
-  const fm = JSON.stringify({ title: e.title, slug: e.slug, summary: e.summary, stack: e.stack, links: e.links, images: e.images }, null, 2);
-  const parts = [`---\n${fm}\n---\n`];
-  if (e.problem.trim()) parts.push(`## Problem\n${e.problem}\n`);
-  if (e.solution.trim()) parts.push(`## Solution\n${e.solution}\n`);
-  const hl = e.highlights.filter((h) => h.trim());
-  if (hl.length) parts.push(`## Highlights\n${hl.map((h) => `- ${h}`).join("\n")}\n`);
-  return parts.join("\n");
-}
-
-/**
- * Two versions of the portfolio entry, generated together: "short" for a card or index (title, summary, a few
- * highlights) and "long" for a full write-up. Both are plain PortfolioEntry objects, so export and publish treat them alike.
- * Either can be published; the short one is saved under `<slug>-short` so both can live side by side.
- */
-export const PORTFOLIO_VERSIONS = ["short", "long"] as const;
-export type PortfolioVersion = (typeof PORTFOLIO_VERSIONS)[number];
-export const PortfolioDraftSchema = z.object({ short: PortfolioEntrySchema, long: PortfolioEntrySchema });
-export type PortfolioDraft = z.infer<typeof PortfolioDraftSchema>;
-
-export const portfolioSlugFor = (e: PortfolioEntry, v: PortfolioVersion): string => (v === "short" ? `${e.slug}-short` : e.slug);
-
-/** A short version made from a long one, for projects saved before short versions existed. Not a model call. */
-export function deriveShortPortfolio(long: PortfolioEntry): PortfolioEntry {
-  const sentences = long.summary.match(/[^.!?]+[.!?]+(\s|$)/g)?.map((x) => x.trim()) ?? [long.summary];
-  let summary = "";
-  for (const sentence of sentences) {
-    if ((summary + " " + sentence).trim().length > 240) break;
-    summary = (summary + " " + sentence).trim();
-  }
-  if (!summary) summary = long.summary.slice(0, 240);
-  return { ...long, summary, problem: "", solution: "", highlights: long.highlights.slice(0, 3), images: long.images.slice(0, 1) };
-}
-
-/** Accepts the current shape ({short, long}) or the older single entry, which becomes the long version. */
-export function normalizePortfolio(raw: unknown): PortfolioDraft {
-  if (raw && typeof raw === "object" && "long" in raw && "short" in raw) return PortfolioDraftSchema.parse(raw);
-  const long = PortfolioEntrySchema.parse(raw);
-  return { short: deriveShortPortfolio(long), long };
-}
 
 // ---------- CV ----------
 /** Alternative bullet sets for one project. Pick one, or combine bullets from several. */

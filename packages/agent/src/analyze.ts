@@ -3,6 +3,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { ProjectReportSchema, ShipnoteConfigSchema, slugify, type ProjectReport, type ShipnoteConfig } from "@shipnote/shared";
 import { estimateTokens } from "./cost.js";
+import { gatherFacts } from "./facts.js";
 import { detectDeployedUrlDetailed, detectInstallCommand, detectNonJs, detectPackageManager, detectPort, detectStartCommand, detectWorkspaces, isSecretFile, pickMainApp, redactSecrets, routesFromFiles, walkFiles, workspaceStartCommand, type PkgJson, type UrlSource } from "./detect.js";
 import { log } from "./log.js";
 
@@ -183,7 +184,9 @@ export function analyzeProject(root: string, opts: { repoUrl?: string | null; ur
   ];
   const ctx = buildContext(root, files, budget, header);
 
+  const facts = gatherFacts(root, { files, readme, extraText: pkgRaw ?? "", repoUrl: remote, commitCount });
   const report = ProjectReportSchema.parse({
+    facts,
     name,
     slug: slugify(name),
     summary: (readme.split("\n").find((l) => l.trim() && !l.startsWith("#")) ?? "").trim(),

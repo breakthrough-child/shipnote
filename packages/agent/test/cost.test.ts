@@ -6,6 +6,7 @@ import { cacheKey, readCache, writeCache } from "../src/cache.js";
 import { CostTracker, costUsd, estimateCostUsd } from "../src/cost.js";
 import { parseEnv } from "../src/env.js";
 import { buildContext, isAnalyzable, priority } from "../src/analyze.js";
+import { PortfolioFactsSchema } from "@shipnote/shared";
 import { ModelOutputSchema, qualityIssues, type ModelOutput } from "../src/generate.js";
 import { pickForModel } from "../src/images.js";
 import { detectDeployedUrl } from "../src/detect.js";
@@ -95,8 +96,11 @@ describe("quality checks", () => {
       { style: "short", text: "A small habit tracker." },
     ],
     portfolio: {
-      short: { title: "t", summary: "s", highlights: ["h"] },
-      long: { title: "t", summary: "s", problem: "p", solution: "x", stack: [], highlights: [] },
+      title: "t", shortDescription: "A habit tracker with a weekly chart that a person reviews.", category: "Web", technologies: ["Next.js"], status: "active",
+      seoTitle: "Habit tracker", seoDescription: "A small habit tracker.",
+      context: "Personal project, 2 commits. Not deployed: no live URL was verified.", problem: "I wanted a fixture app.", system: "Two server components and one data module.",
+      evidence: "- 2 commits.", result: "The app runs locally.", learned: "- Keep data in one module.", limits: "- Not deployed.\n- No tests were run.",
+      extraLinks: [], projectImage: null, gallery: [], summary: "A habit tracker.\nTwo pages.\nNot deployed.",
     },
     cv: {
       name: "n", role: "r", tech: [],
@@ -107,9 +111,11 @@ describe("quality checks", () => {
       ],
     },
   };
+  const ctx = { facts: PortfolioFactsSchema.parse({ commitCount: 2, firstCommitDate: "2026-10-26", lastCommitDate: "2026-10-27" }), sourceText: "A habit tracker. Two pages." };
   it("accepts clean output", () => {
     expect(ModelOutputSchema.safeParse(ok).success).toBe(true);
     expect(qualityIssues(ok)).toEqual([]);
+    expect(qualityIssues(ok, ctx)).toEqual([]);
   });
   it("flags hype, emoji, hashtags and placeholders", () => {
     const bad: ModelOutput = { ...ok, linkedinVariants: [{ style: "story", text: "I'm thrilled to share this 🚀 #a #b #c [link]" }, ...ok.linkedinVariants.slice(1)] };
@@ -127,8 +133,22 @@ describe("quality checks", () => {
     const wordy: ModelOutput = { ...ok, cv: { ...ok.cv, bulletSets: [ok.cv.bulletSets[0]!, ok.cv.bulletSets[1]!, { style: "concise", bullets: ["Built ".concat("a very long bullet that keeps going ".repeat(4))] }] } };
     expect(qualityIssues(wordy).join(" | ")).toMatch(/concise bullets must be short/);
   });
-  it("keeps the short portfolio version short", () => {
-    const long: ModelOutput = { ...ok, portfolio: { ...ok.portfolio, short: { title: "t", summary: "x".repeat(301), highlights: ["h"] } } };
-    expect(qualityIssues(long).join(" | ")).toMatch(/short portfolio summary/);
+  const pf = (over: Partial<ModelOutput["portfolio"]>): ModelOutput => ({ ...ok, portfolio: { ...ok.portfolio, ...over } });
+  it("portfolio: invented EVIDENCE numbers are caught against the real project", () => {
+    expect(qualityIssues(pf({ evidence: "- 97.32% line coverage and 14 new tests." }), ctx).join(" | ")).toMatch(/portfolio: EVIDENCE contains numbers.*97\.32/);
+    expect(qualityIssues(pf({ evidence: "- 2 commits between 2026-10-26 and 2026-10-27." }), ctx)).toEqual([]);
+  });
+  it("portfolio: claiming deployment, production or users without a verified live URL is caught", () => {
+    expect(qualityIssues(pf({ result: "It is live in production with 300 users." }), ctx).join(" | ")).toMatch(/claims deployment/);
+    expect(qualityIssues(pf({ context: "Personal project, 2 commits.", limits: "- Tests were counted, not run.\n- One person tested it." }), ctx).join(" | ")).toMatch(/not deployed/);
+  });
+  it("portfolio: LIMITS, one-sentence short description, SEO lengths and hype are enforced", () => {
+    expect(qualityIssues(pf({ limits: "" }), ctx).join(" | ")).toMatch(/limits section is empty/);
+    expect(qualityIssues(pf({ shortDescription: "First sentence. Second sentence." }), ctx).join(" | ")).toMatch(/one sentence/);
+    expect(qualityIssues(pf({ seoTitle: "x".repeat(70) }), ctx).join(" | ")).toMatch(/seoTitle is 70/);
+    expect(qualityIssues(pf({ problem: "An exciting, seamless app." }), ctx).join(" | ")).toMatch(/hype/);
+  });
+  it("portfolio: links that are not in the project are caught", () => {
+    expect(qualityIssues(pf({ result: "See https://invented.example.org/x" }), ctx).join(" | ")).toMatch(/not in the project/);
   });
 });

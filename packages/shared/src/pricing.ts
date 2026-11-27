@@ -45,7 +45,7 @@ export function estimateRegenUsd(model: string, section: Section, projectChars: 
 }
 
 /** Output caps for rewriting ONE variant (a single LinkedIn post, one portfolio version, one CV bullet set). */
-export const VARIANT_MAX_TOKENS = { linkedin: 700, portfolio_short: 500, portfolio_long: 1200, cv_set: 400 } as const;
+export const VARIANT_MAX_TOKENS = { linkedin: 700, portfolio_short: 500, portfolio_long: 1800, cv_set: 400 } as const;
 export type VariantKind = keyof typeof VARIANT_MAX_TOKENS;
 
 /** Worst-case cost shown next to a per-variant "Rewrite" button. */

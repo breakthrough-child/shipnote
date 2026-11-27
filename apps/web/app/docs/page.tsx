@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 const TOC = [
   ["quick-start", "Quick start"], ["install", "Install"], ["commands", "Commands"], ["config", "Config file"],
-  ["variants", "Variants and scheduling"], ["costs", "Costs"], ["privacy", "Privacy"], ["troubleshooting", "Troubleshooting"],
+  ["variants", "Variants and scheduling"], ["portfolio", "Portfolio entries"], ["costs", "Costs"], ["privacy", "Privacy"], ["troubleshooting", "Troubleshooting"],
 ] as const;
 
 const CONFIG = `{
@@ -44,7 +44,7 @@ const FLAGS: Array<[string, string]> = [
   ["--out <dir>", "Where to write the files. Default ./shipnote-output."],
   ["--voice <file>", "A style guide file to write in your voice. Default ~/.config/shipnote/voice.md."],
   ["--token-budget <n>", "Most project text sent to the model, in tokens. Default 60000."],
-  ["--max-output-tokens <n>", "Cap on the model's reply. Default 8000."],
+  ["--max-output-tokens <n>", "Cap on the model's reply. Default 10000."],
   ["--install-timeout <min>", "Give up installing dependencies after this long. Default 5."],
 ];
 
@@ -173,6 +173,38 @@ export default function Docs() {
           <p>The <strong className="font-semibold">briefing</strong> stays a single version.</p>
         </section>
 
+        <section className="space-y-5" aria-labelledby="portfolio">
+          <H2 id="portfolio">Portfolio entries</H2>
+          <p>The Portfolio tab shows the entry as a paste sheet in the format of a real case study: every field of a portfolio form, in order, each with its own <strong className="font-semibold">Copy</strong> button and its line breaks intact. It is <strong className="font-semibold">always a draft</strong>: Featured and Published are unticked and the sort order is 0, and nothing in Shipnote can publish it.</p>
+
+          <div className="space-y-3">
+            <h3 className="font-display">The full description</h3>
+            <p>Plain text, no Markdown. A context line, then these uppercase sections in this order: <code>PROBLEM</code>, <code>SYSTEM</code>, <code>EVIDENCE</code>, <code>RESULT</code>, <code>WHAT I LEARNED</code>, <code>LIMITS</code>, <code>LINKS</code>. The <strong className="font-semibold">Short</strong> version is the short description plus a 3 to 4 line summary. Both come from the same single model call.</p>
+          </div>
+
+          <div className="space-y-3">
+            <h3 className="font-display">What it will not claim</h3>
+            <ul>
+              <li><strong className="font-semibold">Evidence is real.</strong> EVIDENCE uses only numbers found in your project or that Shipnote verified itself (commit dates, release tags, how many tests are defined, a coverage report in the folder). Tests are <em>counted</em>, not run. If there are no numbers it says what was verified instead.</li>
+              <li><strong className="font-semibold">&ldquo;Launched&rdquo; needs a live site.</strong> Status is <code>launched</code> and the live URL is filled in only if a public address was fetched and answered. Localhost, private addresses and unreachable sites never count. Otherwise the status is <code>active</code> and the entry says it is not deployed. To get a verified live URL, run with <code>--url https://your-site</code>.</li>
+              <li><strong className="font-semibold">LIMITS is always present</strong>: what is not deployed, untested or only counted.</li>
+              <li><strong className="font-semibold">Links are real or placeholders.</strong> Unknown ones become placeholders like <code>&lt;ISSUE_LINK&gt;</code>; the video is <code>&lt;VIDEO_LINK&gt;</code> until you add it. A panel above the sheet lists every placeholder and every generic gallery alt text still to fix.</li>
+            </ul>
+            <p>These are checked in code, not only requested in the prompt. A reply that breaks a rule is rejected and repaired once, and it is never saved if it still breaks it. The same checks apply when you rewrite a version in the dashboard.</p>
+          </div>
+
+          <div className="space-y-3">
+            <h3 className="font-display">Copy, export, or save to your portfolio</h3>
+            <ul>
+              <li><strong className="font-semibold">Copy all</strong> copies the whole paste sheet. <strong className="font-semibold">Download Markdown</strong> and <strong className="font-semibold">Download JSON</strong> export it; the JSON uses the exact field names (<code>shortDescription</code>, <code>fullDescription</code>, <code>projectImage</code>, <code>technologies</code>, <code>seoTitle</code>, <code>gallery</code>, <code>videoUrl</code> and so on).</li>
+              <li>In <Link href="/settings#portfolio">Settings, Portfolio target</Link> you can connect your own Supabase portfolio and <strong className="font-semibold">map each Shipnote field to your own column</strong>. The defaults match a Next.js and Supabase portfolio admin (<code>projects</code>, <code>project_images</code>, a public <code>media</code> bucket). Change any column, table or bucket name, or leave a field empty to skip it.</li>
+              <li><strong className="font-semibold">Save as draft to my portfolio</strong> writes the entry with Published unticked, uploads the gallery images to your media bucket <em>in order</em> with their alt text, and sets the project image. It asks you to confirm first. Saving again updates the same draft.</li>
+              <li><strong className="font-semibold">It never goes live and never touches a live entry.</strong> If an entry with that slug is already published, Shipnote stops and tells you; you publish by ticking Published in your own admin. Images over your size limit (5 MB by default) are skipped and listed, and a failed save removes whatever it had just created.</li>
+              <li>The short version is saved under <code>your-slug-short</code>, next to the long one.</li>
+            </ul>
+          </div>
+        </section>
+
         <section className="space-y-4" aria-labelledby="costs">
           <H2 id="costs">Costs</H2>
           <p>Shipnote has no fee. You pay Anthropic directly, with your own key, pay-as-you-go. A typical project costs <strong className="font-semibold">about $0.05 to $0.25</strong>: roughly $0.04 for a small app and about $0.20 for a large repository.</p>
@@ -230,6 +262,19 @@ export default function Docs() {
             </Trouble>
             <Trouble id="linkedin" title="LinkedIn says to reconnect">
               <p>LinkedIn access expires after about 60 days, or if you revoke it. Your draft is safe. Reconnect in <Link href="/settings#linkedin">Settings</Link> (or press the Reconnect LinkedIn button that appears), then press <strong className="font-semibold">Retry now</strong> on the post. A scheduled post whose time came while access was expired is marked <em>needs reconnect</em> and waits for you; it is not lost. <strong className="font-semibold">Test without posting</strong> on a post checks the connection and uploads the media without posting anything.</p>
+            </Trouble>
+            <Trouble id="portfolio-not-deployed" title="My portfolio entry says it is not deployed, but it is live">
+              <p>Shipnote only says &ldquo;launched&rdquo; for a live URL it fetched and that answered, so it never guesses. Run it with the address, then save again:</p>
+              <CopyCommand command="npx shipnote-cli run . --url https://your-site.example.com" />
+              <p>Private addresses such as <code>localhost</code> never count, and a site that is down or returns an error is not verified. You can also type the live URL into the Portfolio tab yourself once you have checked it; the status can then be set to launched.</p>
+            </Trouble>
+            <Trouble id="portfolio-save" title="Saving to my portfolio was refused, or an image was skipped">
+              <ul>
+                <li><strong className="font-semibold">&ldquo;Already published&rdquo;:</strong> a live entry already has that slug. Shipnote never changes a live entry. Change the slug in the Portfolio tab, or unpublish the old entry in your admin.</li>
+                <li><strong className="font-semibold">&ldquo;Map the Slug field&rdquo;:</strong> set the Slug column in Settings so Shipnote can find an existing draft instead of creating a duplicate.</li>
+                <li><strong className="font-semibold">An image was skipped:</strong> it was larger than the limit in Settings (5 MB by default) or not a PNG, JPG or WebP. The rest still upload, in order.</li>
+                <li><strong className="font-semibold">An upload or table error:</strong> check the key is your portfolio project's service key and that the table and bucket names in Settings match yours. Nothing is left half-saved.</li>
+              </ul>
             </Trouble>
             <Trouble id="not-linked" title="It says I am not linked, or shows a localhost dashboard">
               <p>Run <code>shipnote login</code>. The CLI prints which dashboard it is linked to at the start of every run, and warns if that is a leftover <code>localhost</code> address.</p>

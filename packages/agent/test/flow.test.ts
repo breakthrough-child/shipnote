@@ -203,10 +203,13 @@ describe("mock model", () => {
     write(root, "package.json", JSON.stringify({ name: "demo-tool", dependencies: { next: "1", react: "1" }, scripts: { dev: "next dev" } }));
     write(root, "app/page.tsx", "export default function P(){return null}");
     const out = mockOutput(analyzeProject(root));
+    const a = analyzeProject(root);
     expect(ModelOutputSchema.safeParse(out).success).toBe(true);
-    expect(qualityIssues(out)).toEqual([]);
-    expect(out.portfolio.long.title).toBe("demo-tool");
-    expect(out.portfolio.short.summary.length).toBeLessThanOrEqual(240);
+    // the mock passes the same honesty checks as real output, against the project's real facts
+    expect(qualityIssues(out, { facts: a.report.facts!, sourceText: a.context })).toEqual([]);
+    expect(out.portfolio.title).toBe("demo-tool");
+    expect(out.portfolio.shortDescription.split(/(?<=[.!?])\s+(?=[A-Z])/)).toHaveLength(1);
+    expect(out.portfolio.limits).toMatch(/Not deployed/);
     expect(out.cv.bulletSets.map((x) => x.style).sort()).toEqual(["balanced", "concise", "technical"]);
     expect(out.linkedinVariants.map((v) => v.style).sort()).toEqual(["short", "story", "technical"]);
   });

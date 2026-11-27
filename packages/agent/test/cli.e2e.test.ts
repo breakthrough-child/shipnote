@@ -80,15 +80,29 @@ describe.skipIf(!enabled)("CLI end to end (mock model)", () => {
       expect(fs.existsSync(path.join(d, f)), f).toBe(true);
     }
     // one generation call produced every version: three LinkedIn posts, short and long portfolio, three CV bullet sets
-    for (const f of ["linkedin-story.txt", "linkedin-technical.txt", "linkedin-short.txt", "portfolio-short.mdx", "portfolio-long.mdx", "portfolio.mdx"]) {
+    for (const f of ["linkedin-story.txt", "linkedin-technical.txt", "linkedin-short.txt", "portfolio-short.md", "portfolio-long.md", "portfolio.md"]) {
       expect(fs.existsSync(path.join(d, f)), f).toBe(true);
     }
     const pf = JSON.parse(read(d, "portfolio.json"));
-    expect(pf.short.slug).toBe(pf.long.slug);
-    expect(pf.short.problem).toBe("");
-    expect(pf.long.problem.length).toBeGreaterThan(0);
-    expect(read(d, "portfolio-short.mdx")).not.toContain("## Problem");
-    expect(read(d, "portfolio-long.mdx")).toContain("## Problem");
+    // the portfolio entry: every field, in the paste-sheet format, always a DRAFT
+    expect(Object.keys(pf.long).sort()).toEqual(["appStoreUrl", "category", "endDate", "featured", "fullDescription", "gallery", "liveUrl", "playStoreUrl", "projectImage", "published", "repoUrl", "seoDescription", "seoTitle", "shortDescription", "slug", "sortOrder", "startDate", "status", "technologies", "title", "videoUrl"]);
+    expect(pf.long).toMatchObject({ featured: false, published: false, sortOrder: 0, status: "active", liveUrl: null, videoUrl: "<VIDEO_LINK>" });
+    expect(pf.long.startDate).toMatch(/^\d{4}-\d{2}-\d{2}$/); // from the git history
+    expect(pf.long.seoTitle.length).toBeLessThanOrEqual(60);
+    expect(pf.long.seoDescription.length).toBeLessThanOrEqual(160);
+    const headings = ["PROBLEM", "SYSTEM", "EVIDENCE", "RESULT", "WHAT I LEARNED", "LIMITS", "LINKS"].map((h) => pf.long.fullDescription.indexOf(`\n${h}\n`));
+    expect(headings.every((i, n) => i > 0 && (n === 0 || i > headings[n - 1]))).toBe(true); // all present, in order
+    expect(pf.long.fullDescription).toMatch(/Not deployed/);
+    expect(pf.long.fullDescription).not.toMatch(/\*\*|```/); // plain text
+    expect(pf.short.shortDescription).toBe(pf.long.shortDescription);
+    expect(pf.short.fullDescription.startsWith(`${pf.long.shortDescription}\n\n`)).toBe(true);
+    expect(pf.long.gallery.length).toBeGreaterThanOrEqual(2);
+    expect(pf.long.gallery.every((g: { file: string; alt: string }) => g.file.startsWith("media/") && g.alt.length > 5)).toBe(true);
+    const sheet = read(d, "portfolio-long.md");
+    expect(sheet).toMatch(/^# Portfolio entry: .* \(DRAFT, keep Published unticked\)/);
+    expect(sheet).toContain("**Published:** **unticked (this keeps it a draft).**");
+    expect(sheet).toContain(pf.long.fullDescription); // line breaks preserved inside the fenced block
+    expect(read(d, "portfolio-short.md")).toContain(pf.short.fullDescription);
     const cv = JSON.parse(read(d, "cv-entry.json"));
     expect(cv.alternatives.map((x: { style: string }) => x.style)).toEqual(["balanced", "technical", "concise"]);
     expect(cv.bullets).toEqual(cv.alternatives[0].bullets);
@@ -124,6 +138,13 @@ describe.skipIf(!enabled)("CLI end to end (mock model)", () => {
     expect(cap.mode).toBe("deployed");
     expect(cap.baseUrl).toBe(LIVE_URL);
     expect(cap.screenshots.length).toBeGreaterThanOrEqual(1);
+    // the status rule, positive case: a PUBLIC address that really answered is verified, so (and only so) the entry may say launched
+    expect(r.out).toMatch(/Verified the live URL \(HTTP 200\)/);
+    const pf = JSON.parse(read(path.join(out("live"), "sample-app"), "portfolio.json"));
+    expect(pf.long).toMatchObject({ status: "launched", liveUrl: LIVE_URL, published: false, featured: false, sortOrder: 0 });
+    expect(pf.long.fullDescription).toContain(`Live app: ${LIVE_URL}`);
+    expect(pf.long.fullDescription).not.toMatch(/Not deployed/);
+    expect(JSON.parse(read(path.join(out("live"), "sample-app"), "report.json")).facts).toMatchObject({ liveUrl: { url: LIVE_URL, status: 200 }, unverifiedUrl: null });
   }, 300_000);
 
   it("failed capture: warns that nothing was captured, defaults to No, and spends nothing", async () => {
@@ -213,6 +234,8 @@ describe.skipIf(!enabled)("CLI end to end (mock model)", () => {
 import http from "node:http";
 
 const FAKE_KEY = "sk-ant-fake-key-for-tests-0000000000";
+/** A reply that breaks the honesty rules: invented evidence numbers, a production claim and invented users. */
+const badOutput = () => ({ ...GOOD_OUTPUT, portfolio: { ...GOOD_OUTPUT.portfolio, evidence: "- 97.32% line coverage.\n- 8 new tests.", result: "Live in production with 500 users." } });
 const GOOD_OUTPUT = {
   briefing: { whatIBuilt: "A two-page habit tracker.", stack: ["Next.js"], keyDecisions: [{ decision: "Plain divs for the chart", why: "No chart library needed." }], impressive: ["Small and readable"], interviewQuestions: [{ question: "Why no chart library?", answer: "Seven bars do not justify a dependency." }], shouldBeAbleToExplain: ["How the chart is sized"] },
   linkedinVariants: [
@@ -221,8 +244,16 @@ const GOOD_OUTPUT = {
     { style: "short", text: "A small Next.js habit tracker with a plain-div chart." },
   ],
   portfolio: {
-    short: { title: "Habit Tracker", summary: "Two-page Next.js app.", highlights: ["No chart library"] },
-    long: { title: "Habit Tracker", summary: "Two-page Next.js app with a weekly chart.", problem: "Wanted a small fixture app.", solution: "Server components and static data.", stack: ["Next.js"], highlights: ["No chart library"] },
+    title: "Habit Tracker", shortDescription: "A two-page Next.js habit tracker with a weekly chart drawn from plain divs, meant to be read and reviewed by a person.",
+    category: "Web", technologies: ["Next.js", "React", "TypeScript"], status: "launched", seoTitle: "Habit Tracker: a two-page Next.js app", seoDescription: "A small Next.js habit tracker with streaks and a weekly chart drawn without a chart library.",
+    context: "Fixture app for testing Shipnote. Not deployed: no live URL was verified.",
+    problem: "I wanted a small app with two screens to run Shipnote on.", system: "Two server components read one data module and draw the weekly chart from divs.",
+    evidence: "No timings, coverage or CI results exist in the project. Verified: the app starts and renders its routes.",
+    result: "The app runs locally and shows habits with streaks and a weekly chart.", learned: "- Plain divs were enough for seven bars.",
+    limits: "- Not deployed.\n- No tests were run by Shipnote.\n- Data is a constant, so nothing is saved.",
+    extraLinks: [{ label: "The issue", url: "https://example.invalid/not-in-the-project" }], projectImage: "media/screenshot-02.png",
+    gallery: [{ file: "media/screenshot-02.png", alt: "The weekly Stats page with seven bars from Monday to Sunday" }, { file: "media/screenshot-01.png", alt: "The Today page listing four habits with check marks and streaks" }],
+    summary: "A two-page habit tracker.\nBuilt with Next.js.\nNot deployed.",
   },
   cv: {
     name: "Habit Tracker", role: "Developer", tech: ["Next.js"],
@@ -253,14 +284,17 @@ async function startFakeAnthropic(): Promise<Fake> {
       if (req.method !== "POST" || !req.url?.startsWith("/v1/messages")) return send(404, { type: "error", error: { type: "not_found_error", message: "no" } });
       fake.requests.push({ headers: req.headers, body: JSON.parse(raw || "{}") as FakeBody });
       const err = (status: number, type: string, message: string) => send(status, { type: "error", error: { type, message } });
+      const reply = (o: unknown) => send(200, { id: "msg_fake", type: "message", role: "assistant", model: "claude-sonnet-5-5", stop_reason: "end_turn", stop_sequence: null, content: [{ type: "text", text: JSON.stringify(o) }], usage: { input_tokens: 1000, output_tokens: 2000, cache_creation_input_tokens: 3000, cache_read_input_tokens: 0 } });
       switch (fake.mode) {
         case "usage_limit": return err(400, "invalid_request_error", "You have reached your specified API usage limits. You will regain access on 2026-12-01 at 00:00 UTC.");
         case "credit": return err(400, "invalid_request_error", "Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.");
         case "invalid_key": return err(401, "authentication_error", "invalid x-api-key");
         case "rate_limit": return err(429, "rate_limit_error", "This request would exceed your rate limit.");
         case "overloaded": return err(529, "overloaded_error", "Overloaded");
+        case "invented": return reply(fake.requests.length === 1 ? badOutput() : GOOD_OUTPUT); // breaks the rules once, then fixes it when told
+        case "always_invented": return reply(badOutput());
         default:
-          return send(200, { id: "msg_fake", type: "message", role: "assistant", model: "claude-sonnet-5-5", stop_reason: "end_turn", stop_sequence: null, content: [{ type: "text", text: JSON.stringify(GOOD_OUTPUT) }], usage: { input_tokens: 1000, output_tokens: 2000, cache_creation_input_tokens: 3000, cache_read_input_tokens: 0 } });
+          return reply(GOOD_OUTPUT);
       }
     });
   });
@@ -274,6 +308,8 @@ describe.skipIf(!enabled)("CLI against a fake Anthropic API (real SDK path, free
   let fake: Fake;
   const cfg = path.join(work, "cfg-fake");
   const env = () => ({ SHIPNOTE_MOCK_MODEL: "", ANTHROPIC_BASE_URL: fake.url, ANTHROPIC_API_KEY: FAKE_KEY, XDG_CONFIG_HOME: cfg });
+  /** The tests that add extra paid runs use their own config folder, so they do not change the day's running total checked below. */
+  const isolated = (name: string) => ({ ...env(), XDG_CONFIG_HOME: path.join(work, `cfg-fake-${name}`) });
   beforeAll(async () => { fake = await startFakeAnthropic(); });
   afterAll(async () => { await fake.close(); });
 
@@ -285,7 +321,7 @@ describe.skipIf(!enabled)("CLI against a fake Anthropic API (real SDK path, free
     const { headers, body } = fake.requests[0]!;
     expect(headers["authorization"]).toBe(`Bearer ${FAKE_KEY}`); // the user's own key, nothing else
     expect(body.model).toBe("claude-sonnet-5-5");
-    expect(body.max_tokens).toBe(8000); // output capped
+    expect(body.max_tokens).toBe(10000); // output capped
     expect(typeof body.system?.[0]?.text).toBe("string");
     expect(body.output_config.format.type).toBe("json_schema");
     expect(body.output_config.format.schema.additionalProperties).toBe(false); // the API rejects schemas without this
@@ -302,6 +338,47 @@ describe.skipIf(!enabled)("CLI against a fake Anthropic API (real SDK path, free
     const rep = JSON.parse(read(path.join(out("fake-ok"), "sample-app"), "report.json"));
     expect(rep.usage).toMatchObject({ costUsd: 0.0295, cached: false, inputTokens: 1000, outputTokens: 2000, cacheCreationTokens: 3000 });
     expect(read(path.join(out("fake-ok"), "sample-app"), "linkedin-story.txt")).toMatch(/habit tracker/i);
+  }, 240_000);
+
+  it("the prompt carries the honesty rules and the verified facts", async () => {
+    fake.mode = "ok"; fake.requests.length = 0;
+    await run(["run", sample, "--out", out("fake-prompt"), "--yes", "--no-upload", "--fresh"], { env: isolated("prompt") });
+    const { body } = fake.requests[0]!;
+    const system = body.system![0]!.text;
+    expect(system).toMatch(/PLAIN TEXT ONLY/);
+    expect(system).toMatch(/Never estimate, round or invent a number/);
+    expect(system).toMatch(/limits: ALWAYS present/);
+    expect(system).toMatch(/Never "launched" otherwise/);
+    const task = (body.messages[0]!.content.at(-1) as unknown as { text: string }).text;
+    expect(task).toMatch(/VERIFIED FACTS/);
+    expect(task).toMatch(/NO live URL was verified: do not present the project as deployed or live/);
+    expect(task).toMatch(/Commits: \d+/);
+    expect(task).toMatch(/media\/screenshot-01\.png/); // the model is told the exact file names for the gallery
+  }, 240_000);
+
+  it("a reply with invented numbers or a production claim is rejected, repaired once, and only the honest version is saved", async () => {
+    fake.mode = "invented"; fake.requests.length = 0;
+    const r = await run(["run", sample, "--out", out("fake-invented"), "--yes", "--no-upload", "--fresh"], { env: isolated("invented") });
+    expect(r.code).toBe(0);
+    expect(fake.requests).toHaveLength(2); // one repair retry, no more
+    const retry = JSON.stringify(fake.requests[1]!.body.messages);
+    expect(retry).toMatch(/EVIDENCE contains numbers that are not in the project/);
+    expect(retry).toMatch(/claims deployment/);
+    const pf = JSON.parse(read(path.join(out("fake-invented"), "sample-app"), "portfolio.json"));
+    expect(pf.long.fullDescription).not.toMatch(/97\.32|500 users|production/);
+    expect(pf.long.status).toBe("active"); // the model said "launched"; no live URL was verified
+    expect(pf.long.fullDescription).not.toContain("example.invalid"); // the invented link became a placeholder
+    expect(pf.long.fullDescription).toContain("The issue: <THE_ISSUE_LINK>");
+  }, 240_000);
+
+  it("a reply that stays dishonest after the repair is never saved or uploaded", async () => {
+    fake.mode = "always_invented"; fake.requests.length = 0;
+    const dir = out("fake-dishonest");
+    const r = await run(["run", sample, "--out", dir, "--yes", "--no-upload", "--fresh"], { env: isolated("dishonest") });
+    expect(r.code).not.toBe(0);
+    expect(fake.requests).toHaveLength(2);
+    expect(r.out).toMatch(/still invalid after retry/);
+    expect(fs.existsSync(path.join(dir, "sample-app", "portfolio.json"))).toBe(false);
   }, 240_000);
 
   it("a running total builds up across paid runs in a day", async () => {

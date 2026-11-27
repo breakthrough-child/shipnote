@@ -1,3 +1,4 @@
+import { PortfolioFactsSchema } from "@shipnote/shared";
 import type { Analysis } from "./analyze.js";
 import type { ModelOutput } from "./generate.js";
 import { estimateTokens, type Usage } from "./cost.js";
@@ -10,6 +11,14 @@ const list = (xs: string[], n = 3): string => xs.slice(0, n).join(", ");
 /** Realistic fixture output that passes the same quality checks as real output. */
 export function mockOutput(a: Analysis): ModelOutput {
   const { name, stack, routes, keyFiles, commitCount } = a.report;
+  const facts = a.report.facts ?? PortfolioFactsSchema.parse({ commitCount });
+  const evidence = [
+    `- ${commitCount} commit${commitCount === 1 ? "" : "s"}${facts.firstCommitDate ? ` between ${facts.firstCommitDate} and ${facts.lastCommitDate ?? facts.firstCommitDate}` : ""}.`,
+    ...(facts.testFiles ? [`- ${facts.testFiles} test file${facts.testFiles === 1 ? "" : "s"}${facts.testCases ? ` with ${facts.testCases} test cases defined (counted in the code, not run)` : ""}.`] : []),
+    ...(facts.tagCount ? [`- ${facts.tagCount} release tag${facts.tagCount === 1 ? "" : "s"}, newest ${facts.tags[0]}.`] : []),
+    ...(facts.coveragePct !== null ? [`- ${facts.coveragePct}% line coverage in the project's own coverage report.`] : []),
+    ...(facts.screenshotCount ? [`- ${facts.screenshotCount} screenshots were captured from the running app.`] : []),
+  ];
   const stackLine = list(stack, 6) || "plain code";
   const files = keyFiles.slice(0, 3);
   const f1 = files[0] ?? "the main entry file";
@@ -36,19 +45,24 @@ export function mockOutput(a: Analysis): ModelOutput {
       { style: "short", text: `${name}: a ${stackLine} project with ${routeLine}. Mock fixture output.` },
     ],
     portfolio: {
-      short: {
-        title: name,
-        summary: `A ${stackLine} project with ${routeLine}.`,
-        highlights: [routeLine, `${commitCount} commits`],
-      },
-      long: {
-        title: name,
-        summary: `A ${stackLine} project with ${routeLine}. The main logic sits in ${f1}, and the history shows ${commitCount} commits getting it there.`,
-        problem: `I wanted ${name} to be small enough to explain in a minute.`,
-        solution: `The main logic sits in ${f1}; the rest of the project supports it with ${list(stack, 4) || "standard tooling"}.`,
-        stack,
-        highlights: [routeLine, `${commitCount} commits`, `Entry logic in ${f1}`],
-      },
+      title: name,
+      shortDescription: `${name} is a ${stackLine} project with ${routeLine}, and its output is meant to be reviewed by a person.`,
+      category: "Web",
+      technologies: stack.slice(0, 8),
+      status: facts.liveUrl ? "launched" : "active",
+      seoTitle: `${name}: a ${stackLine} project`.slice(0, 60),
+      seoDescription: `${name} is a ${stackLine} project with ${routeLine}. Mock fixture output.`.slice(0, 160),
+      context: `Personal project, ${commitCount} commits${facts.firstCommitDate ? ` from ${facts.firstCommitDate} to ${facts.lastCommitDate ?? facts.firstCommitDate}` : ""}. ${facts.liveUrl ? `A live URL was verified: ${facts.liveUrl.url}.` : "Not deployed: no live URL was verified."} (Mock fixture output: no model was called.)`,
+      problem: `I wanted ${name} to be small enough to explain in a minute, with its main logic in ${f1}.`,
+      system: `The main logic lives in ${f1}. It is built with ${stackLine} and has ${routeLine}.`,
+      evidence: evidence.join("\n"),
+      result: `The project is written up from its real code and history. Nothing here was measured beyond the facts above.`,
+      learned: `- Keep the entry logic in one obvious place so it is easy to explain.\n- Say what was verified, and say nothing more.`,
+      limits: `${facts.liveUrl ? "" : "- Not deployed: no live URL was verified.\n"}- Tests were counted in the code, not run by Shipnote.\n- This text is mock fixture output used for testing.`,
+      extraLinks: [],
+      projectImage: null,
+      gallery: [],
+      summary: `${name} is a ${stackLine} project.\nIts main logic lives in ${f1}.\nIt has ${routeLine}.\nNot deployed unless a live URL was verified.`,
     },
     cv: {
       name,

@@ -4,12 +4,13 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import type { Capture } from "@shipnote/shared";
 import { DEFAULT_TOKEN_BUDGET, analyzeProject, type Analysis } from "./analyze.js";
+import { verifyLiveUrl } from "./verify.js";
 import { loadCreds } from "./auth.js";
 import { cacheKey, gitCommit, readCache, writeCache } from "./cache.js";
 import { captureApp, emptyCapture } from "./capture.js";
 import { CostTracker, formatUsd } from "./cost.js";
 import { needsInstall, type PackageManager } from "./detect.js";
-import { assemble, estimateRun, generateAll, ModelOutputSchema, type Generated } from "./generate.js";
+import { DEFAULT_MAX_OUTPUT_TOKENS, assemble, estimateRun, factsKey, generateAll, ModelOutputSchema, qualityIssues, type Generated } from "./generate.js";
 import { throwIfInterrupted } from "./interrupt.js";
 import { getModel } from "./llm.js";
 import { log, Progress } from "./log.js";
@@ -114,6 +115,10 @@ export async function runPipeline(o: RunOptions): Promise<RunResult> {
       capture = emptyCapture(o.run ? "No start command or deployed URL detected." : "Skipped running the app (--no-run).");
     }
     for (const n of capture.notes) log.info(n);
+    // "Live" has to mean live: only a public address that really answered counts, and only that can make the portfolio entry say launched.
+    const live = deployedUrl ? await verifyLiveUrl(deployedUrl) : null;
+    a.report.facts = { ...a.report.facts!, liveUrl: live, unverifiedUrl: deployedUrl && !live ? deployedUrl : a.report.facts?.unverifiedUrl ?? null, screenshotCount: capture.screenshots.length };
+    if (deployedUrl) log.info(live ? `Verified the live URL (HTTP ${live.status}).` : "That address could not be verified as a public live site, so the portfolio entry will not call the project live.", { url: deployedUrl });
     throwIfInterrupted();
 
     // 3. Generate (the only paid step)
@@ -122,13 +127,16 @@ export async function runPipeline(o: RunOptions): Promise<RunResult> {
     const model = getModel();
     const mock = isMockModel();
     const tracker = new CostTracker(model, o.maxCostUsd);
-    const maxTokens = o.maxOutputTokens ?? 8000;
+    const maxTokens = o.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS;
     const commit = gitCommit(root);
     const cacheDir = path.join(o.outRoot, ".cache");
-    const key = cacheKey(commit, a.context, [model, String(maxTokens), voice ?? "", mock ? "mock" : "real"]);
+    const key = cacheKey(commit, a.context, [model, String(maxTokens), voice ?? "", mock ? "mock" : "real", factsKey(a.report.facts!)]);
     const cachedOut = o.fresh ? null : readCache<unknown>(cacheDir, a.report.slug, key);
     const parsedCached = cachedOut ? ModelOutputSchema.safeParse(cachedOut) : null;
-    const cacheHit = !!parsedCached?.success;
+    // Cached text must still pass today's honesty checks (a live URL may have stopped answering since): otherwise it is not reused.
+    const staleIssues = parsedCached?.success ? qualityIssues(parsedCached.data, { facts: a.report.facts!, sourceText: a.context }) : [];
+    if (staleIssues.length) log.info("The cached text no longer passes the checks, so it will be written again.", { issues: staleIssues.slice(0, 3) });
+    const cacheHit = !!parsedCached?.success && staleIssues.length === 0;
     const est = estimateRun(a, capture, model, maxTokens);
 
     if (o.dryRun) {

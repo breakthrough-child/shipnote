@@ -1,3 +1,4 @@
+import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SOCIAL_TITLE, TITLE_TEMPLATE } from "@/lib/seo";
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
@@ -14,9 +15,11 @@ const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jbmono", dis
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
-  title: { default: "Shipnote: put your finished work on record", template: "%s | Shipnote" },
-  description: "Point Shipnote at a finished project. It reads the code, runs the app, captures real screenshots and a demo, then drafts your LinkedIn post, portfolio entry and CV line for you to approve.",
-  openGraph: { title: "Shipnote", description: "Your finished work, put on record. Briefing, screenshots, LinkedIn, portfolio and CV, grounded in your real code.", type: "website" },
+  title: { default: SITE_TITLE, template: TITLE_TEMPLATE },
+  description: SITE_DESCRIPTION,
+  alternates: { canonical: "/" },
+  openGraph: { title: SOCIAL_TITLE, description: SITE_DESCRIPTION, siteName: SITE_NAME, type: "website", url: "/" },
+  twitter: { card: "summary", title: SOCIAL_TITLE, description: SITE_DESCRIPTION },
 };
 
 export const viewport: Viewport = {

@@ -32,6 +32,7 @@ export default async function Preview({ params }: { params: Promise<{ page: stri
   if (page === "project-disconnected") return view(draftPostsFor(), { linkedinState: "not_connected" });
   if (page === "project-expired") return view(draftPostsFor(), { linkedinState: "expired" });
   if (page === "project-pastpost") return view(draftPostsFor(), { pastPost: { url: "https://www.linkedin.com/feed/update/urn:li:ugcPost:7530944586077306881/" } });
+  if (page === "project-portfolio") return <ProjectView project={PREVIEW_PROJECT} urls={PREVIEW_URLS} model={MODEL} reportChars={DEMO_REPORT_CHARS} posts={PREVIEW_MIXED} portfolioMode="supabase" />;
   if (page === "project-cv-added") return view(PREVIEW_MIXED, { cvState: { hasMasterCv: true, inCv: true } });
   if (page === "project-cv-nomaster") return view(PREVIEW_MIXED, { cvState: { hasMasterCv: false, inCv: false } });
   notFound();

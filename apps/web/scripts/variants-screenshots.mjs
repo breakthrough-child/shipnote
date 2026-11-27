@@ -32,6 +32,8 @@ const PAGES = [
   { name: "cv-page-preview", path: "/dev/preview/cv", mocks: [["**/api/cv", () => json({ data: CV_MASTER, accepted_projects: ["p1"], updated_at: new Date().toISOString() })], ["**/rest/v1/projects**", () => json(CV_PROJECTS)]], after: async (p) => { await p.waitForTimeout(1200); } },
   { name: "past-post-picker", path: "/dev/preview/project-pastpost", after: tab("LinkedIn") },
   { name: "dialog-mark-published", path: "/dev/preview/project", dialog: true, after: async (p) => { await tab("LinkedIn")(p); await p.locator("#post-short summary", { hasText: "More actions" }).click(); await p.locator("#post-short").getByRole("button", { name: "Mark as already published…" }).click(); await p.waitForTimeout(900); } },
+  { name: "portfolio-sheet", path: "/dev/preview/project-portfolio", after: tab("Portfolio") },
+  { name: "settings-portfolio-mapping", path: "/dev/preview/settings", mocks: [["**/api/portfolio-target", () => json({ mode: "supabase", config: { url: "https://yourproject.supabase.co", table: "projects", mapping: {} }, hasKey: true })]], after: async (p) => { await p.waitForTimeout(1200); await p.locator("#portfolio").scrollIntoViewIfNeeded(); } },
   { name: "dialog-schedule", path: "/dev/preview/project", dialog: true, after: async (p) => { await tab("LinkedIn")(p); await p.locator("#post-short").getByRole("button", { name: "Schedule…" }).click(); await p.waitForTimeout(900); } },
   { name: "dialog-publish", path: "/dev/preview/project", dialog: true, after: async (p) => { await tab("LinkedIn")(p); await p.locator("#post-short").getByRole("button", { name: "Publish now" }).click(); await p.waitForTimeout(900); } },
 ];
